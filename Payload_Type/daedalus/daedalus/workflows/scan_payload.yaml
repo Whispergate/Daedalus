@@ -24,7 +24,12 @@ steps:
           function_name: scan_payload
       inputs:
           payload_uuid: env.PAYLOAD_UUID
-          mythic_api_token: mythic.apitoken
+          mythic_api_token:
+              type: mythic.apitoken
+              scopes:
+                  - payload.read
+                  - file.read
+                  - eventing.write
           litterbox_url: env.LITTERBOX_URL
           scan_type: env.SCAN_TYPE
           edr_profile: env.EDR_PROFILE

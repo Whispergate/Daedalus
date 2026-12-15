@@ -7,12 +7,12 @@ environment:
     CALYPSO_MODE: standalone
     CAMPAIGN_TAG: ""
     JENKINS_TOKEN: ""
-    JENKINS_URL: http://10.5.99.3:8080
+    JENKINS_URL: http://10.x.99.3:8080
     JENKINS_USER: admin
     JOB: ""
     LANGUAGE: c-mingw
     LITTERBOX_SCAN: "true"
-    LITTERBOX_URL: http://10.5.99.12:1337
+    LITTERBOX_URL: http://10.x.99.12:1337
     OBFUSCATION: calypso
     OPERATOR_ID: ""
     OUTPUT_FORMAT: exe
@@ -41,7 +41,14 @@ steps:
           provider: env.PROVIDER
           job: env.JOB
           jenkins_token: env.JENKINS_TOKEN
-          mythic_api_token: mythic.apitoken
+          mythic_api_token:
+              type: mythic.apitoken
+              scopes:
+                  - payload.read
+                  - file.read
+                  - file.write
+                  - tag.read
+                  - tag.write
           payload_uuid: env.uuid
           timeout: env.TIMEOUT
           language: env.LANGUAGE

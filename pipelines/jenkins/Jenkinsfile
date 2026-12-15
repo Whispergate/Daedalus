@@ -27,7 +27,7 @@ pipeline {
                         echo "[*] Fetching payload ${uuid} from Mythic"
                         sh """
                             curl -sf -H "Authorization: Bearer ${params.MYTHIC_TOKEN}" \
-                                "${params.MYTHIC_URL}/api/v1.4/files/download/${uuid}" \
+                                "${params.MYTHIC_URL}/direct/download/${uuid}" \
                                 -o "${WORKSPACE}/${params.SHELLCODE_FILE}"
                             ls -la "${WORKSPACE}/${params.SHELLCODE_FILE}"
                         """

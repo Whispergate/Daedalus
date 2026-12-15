@@ -27,7 +27,6 @@ logger = logging.getLogger("daedalus")
 
 _UNRESOLVED_TEMPLATE = re.compile(r"^\{\{.*\}\}$")
 
-_STARTUP_API_TOKEN: str = ""
 _YAML_ENV_DEFAULTS: dict[str, str] = {}
 _VERIFY_SSL: bool = os.getenv("DAEDALUS_VERIFY_SSL", "").lower() in ("1", "true", "yes")
 
@@ -66,8 +65,17 @@ def _resolve_inputs(msg: NewCustomEventingMessage) -> dict:
     This function:
       1. Strips unresolved ``{{...}}`` template strings to empty.
       2. Fills empty values from ``msg.Environment`` (the workflow's env block).
-      3. Injects the startup API token when ``mythic_api_token`` is missing.
+      3. Validates the v4 scoped step token from the ``mythic.apitoken``
+         object input. If Mythic fails to mint it, the raw
+         ``{type, scopes}`` dict arrives instead of a token string - strip
+         it so downstream code fails with a clear error instead of
+         building a Bearer header from a dict repr.
       4. Pulls ``payload_uuid`` from ``msg.ActionData`` for trigger-sourced events.
+
+    v4 note: the on_container_start token is scoped for startup work and
+    expires after five minutes, so it is never used as a step-runtime
+    fallback. Each workflow step must declare its own
+    ``type: mythic.apitoken`` input with the scopes the function needs.
     """
     raw = msg.Inputs or {}
     env = msg.Environment or {}
@@ -152,10 +160,28 @@ def _resolve_inputs(msg: NewCustomEventingMessage) -> dict:
     if filled:
         logger.info("Inputs filled from defaults: %s", filled)
 
-    # API token: prefer resolved input, then startup token.
-    if not out.get("mythic_api_token") and _STARTUP_API_TOKEN:
-        out["mythic_api_token"] = _STARTUP_API_TOKEN
-        logger.info("Using startup API token as fallback")
+    # v4 scoped step token. The workflow declares this input as an object:
+    #   mythic_api_token:
+    #       type: mythic.apitoken
+    #       scopes: [...]
+    # Mythic mints a per-step token and delivers the string here. If
+    # resolution fails, the raw dict arrives - strip it so the auth
+    # header is never built from a dict repr.
+    token = out.get("mythic_api_token")
+    if isinstance(token, dict):
+        logger.warning(
+            "mythic_api_token arrived unresolved (type=%r, scopes=%s); "
+            "Mythic did not mint the step token - check the workflow's "
+            "mythic.apitoken input",
+            token.get("type"), token.get("scopes"),
+        )
+        out["mythic_api_token"] = ""
+    if not out.get("mythic_api_token"):
+        logger.warning(
+            "No mythic_api_token in step inputs; Mythic calls will be "
+            "skipped. v4 workflows must declare a mythic.apitoken input "
+            "with the scopes the function needs."
+        )
 
     # Trigger-sourced payload UUID (payload_build_finish events).
     logger.warning(
@@ -263,7 +289,7 @@ async def _upload_file(headers: dict, filename: str, contents: bytes) -> str:
     """Upload a file to Mythic via the REST webhook. Returns agent_file_id."""
     async with httpx.AsyncClient(verify=_VERIFY_SSL, timeout=30) as client:
         r = await client.post(
-            f"{MYTHIC_SERVER}/api/v1.4/task_upload_file_webhook",
+            f"{MYTHIC_SERVER}/task_upload_file_webhook",
             headers={"Authorization": headers.get("Authorization", "")},
             files={"file": (filename, contents, "application/octet-stream")},
         )
@@ -1419,10 +1445,12 @@ class DaedalusEventing(Eventing):
     async def on_container_start(
         self, message: ContainerOnStartMessage,
     ) -> ContainerOnStartMessageResponse:
-        global _STARTUP_API_TOKEN, _YAML_ENV_DEFAULTS
+        global _YAML_ENV_DEFAULTS
         _YAML_ENV_DEFAULTS = _load_yaml_env_defaults()
         logger.info("Loaded YAML env defaults: %s", list(_YAML_ENV_DEFAULTS.keys()))
         if message.APIToken:
-            _STARTUP_API_TOKEN = message.APIToken
+            # v4: this token is scoped for startup work (eventing imports)
+            # and expires after five minutes. It is used here for workflow
+            # registration only - never persisted for step-runtime use.
             await _register_workflows(message.APIToken)
         return ContainerOnStartMessageResponse(ContainerName=self.name)

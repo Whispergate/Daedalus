@@ -181,15 +181,24 @@ After starting Mythic with Daedalus installed:
 Daedalus error: GraphQL error: [{'message': 'Authentication hook unauthorized this request', 'extensions': {'path': '$', 'code': 'access-denied'}}]
 ```
 
-This error occurs when the Daedalus container's authentication token becomes stale or out of sync with Mythic's GraphQL API. This can happen after a Mythic restart, database migration, or if the container has been running for an extended period.
+This error means the token used for the request failed Mythic v4's auth hook: either the value is unknown/stale, or the identity behind it lacks the required scope or operation membership. Checks, in order:
 
-**Fix:** Restart the Daedalus container:
+1. **Step tokens (eventing workflows).** Each Daedalus workflow step declares a `mythic.apitoken` input with an explicit `scopes` list. Mythic mints a short-lived token per step under the operation's active bot identity - no long-lived token needs to be stored in the container. If the error appears here, re-upload the workflow YAMLs (a stale v3 workflow definition with the legacy `mythic.apitoken` scalar shorthand or a hand-injected token will keep failing) and confirm the operation's bot membership is intact.
 
-```bash
-sudo ./mythic-cli restart daedalus
-```
+2. **Pipeline tokens (CI side).** The `MYTHIC_TOKEN` used by Jenkins/GitHub/GitLab/Forgejo/Gitea pipelines must be a v4 token (`mtk_...`) with the `file.read` scope, and its identity must be a member of the operation that owns the payload. Token scopes never override operation membership. Verify a token directly before rerunning:
 
-The container will re-register with Mythic and obtain a fresh API token on startup.
+   ```bash
+   curl -sk https://127.0.0.1:7443/graphql \
+     -H "Authorization: Bearer ***" \
+     -H 'Content-Type: application/json' \
+     -d '{"query":"query { whoami { status username current_operation_id scopes } }"}'
+   ```
+
+3. **Stale container.** If the token checks out, restart the container so it re-registers its workflows on startup:
+
+   ```bash
+   sudo ./mythic-cli restart daedalus
+   ```
 
 ### Workflow Not Appearing in Eventing UI
 

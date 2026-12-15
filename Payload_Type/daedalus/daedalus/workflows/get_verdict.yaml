@@ -18,4 +18,8 @@ steps:
           function_name: get_verdict
       inputs:
           payload_uuid: env.PAYLOAD_UUID
-          mythic_api_token: mythic.apitoken
+          mythic_api_token:
+              type: mythic.apitoken
+              scopes:
+                  - payload.read
+                  - tag.read

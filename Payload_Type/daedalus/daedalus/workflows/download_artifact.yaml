@@ -31,5 +31,12 @@ steps:
           language: env.LANGUAGE
           build_id: env.BUILD_ID
           artifact_name: env.ARTIFACT_NAME
-          mythic_api_token: mythic.apitoken
+          mythic_api_token:
+              type: mythic.apitoken
+              scopes:
+                  - payload.read
+                  - file.read
+                  - file.write
+                  - tag.read
+                  - tag.write
           payload_uuid: env.PAYLOAD_UUID

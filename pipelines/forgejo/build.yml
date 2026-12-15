@@ -49,7 +49,7 @@ jobs:
           UUID="${UUID#mythic:}"
           echo "[*] Fetching payload ${UUID} from Mythic"
           curl -sf -H "Authorization: Bearer ${{ secrets.MYTHIC_TOKEN }}" \
-            "${{ secrets.MYTHIC_URL }}/api/v1.4/files/download/${UUID}" \
+            "${{ secrets.MYTHIC_URL }}/direct/download/${UUID}" \
             -o "${{ inputs.SHELLCODE_FILE }}"
           ls -la "${{ inputs.SHELLCODE_FILE }}"
 

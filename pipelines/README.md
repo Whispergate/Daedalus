@@ -40,7 +40,7 @@ For Mythic payload fetching, add these as secrets in your CI system:
 | Secret | Description |
 |--------|-------------|
 | `MYTHIC_URL` | Mythic server base URL (e.g. `https://mythic.internal:7443`) |
-| `MYTHIC_TOKEN` | Mythic API token with file download permissions |
+| `MYTHIC_TOKEN` | Mythic v4 API token (`mtk_...`) with the `file.read` scope. The token's identity (user or bot) must be a member of the operation that owns the payload. Payloads are fetched from `GET /direct/download/<payload_uuid>`. |
 
 Jenkins passes these as build parameters. GitHub/Forgejo/Gitea read them from repository secrets. GitLab uses CI/CD variables (mark as protected and masked).
 
